@@ -59,6 +59,14 @@ def test_forgot_password_sends_nothing_for_unknown_email(app, client):
 # Contact / inquiry emails
 # =====================================================================
 
+def _render_stamp(app, age_seconds=30):
+    """A contact-form render stamp from half a minute ago."""
+    import time
+    from app.contact.spam import _serializer
+    with app.app_context():
+        return _serializer().dumps(int(time.time()) - age_seconds)
+
+
 def test_valid_inquiry_sends_confirmation_and_admin_notification(app, client):
     with _captured(app) as outbox:
         client.post(
@@ -69,6 +77,8 @@ def test_valid_inquiry_sends_confirmation_and_admin_notification(app, client):
                 "project_type": "web_app",
                 "project_description": "Need a dashboard for tracking inventory.",
                 "website": "",
+                # As if the form was shown half a minute ago (app/contact/spam.py).
+                "rendered_at": _render_stamp(app),
             },
             follow_redirects=True,
         )

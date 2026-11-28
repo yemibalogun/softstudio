@@ -227,10 +227,12 @@ def register_cli_commands(app: Flask) -> None:
         """
         from app.analytics import prune_page_views
         from app.consent import prune_leads
+        from app.contact.spam import prune_spam
 
         deleted = prune_page_views(days)
         click.echo(f"{deleted} page view(s) removed.")
         click.echo(f"{prune_leads(lead_days)} sign-up(s) without email consent removed.")
+        click.echo(f"{prune_spam(30)} spam inquir(ies) older than 30 days removed.")
 
 
 def _get_or_create(model, defaults=None, **kwargs):

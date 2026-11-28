@@ -31,5 +31,10 @@ class ProjectInquiry(db.Model, TimestampMixin):
     ip_address = db.Column(db.String(64))
     user_agent = db.Column(db.String(255))
 
+    # Set by app/contact/spam.py. Spam is kept (for 30 days) so a real
+    # inquiry caught by mistake can be restored, but it sends no email.
+    is_spam = db.Column(db.Boolean, default=False, nullable=False, index=True)
+    spam_reason = db.Column(db.String(80))
+
     def __repr__(self):
         return f"<ProjectInquiry {self.email}>"

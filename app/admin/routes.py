@@ -53,7 +53,7 @@ def dashboard():
 
     range_key = request.args.get("range", metrics.DEFAULT_RANGE)
     stats = {
-        "new_inquiries": ProjectInquiry.query.filter_by(status="new").count(),
+        "new_inquiries": ProjectInquiry.query.filter_by(status="new", is_spam=False).count(),
         "active_enrollments": Enrollment.query.filter_by(status="active").count(),
         "completed_purchases": Purchase.query.filter_by(status="completed").count(),
         "published_projects": Project.query.filter_by(published=True).count(),
@@ -248,8 +248,41 @@ def renewal_delete(subscription_id):
 @bp.route("/inquiries")
 @admin_required
 def inquiries():
-    items = ProjectInquiry.query.order_by(ProjectInquiry.created_at.desc()).all()
-    return render_template("admin/inquiries.html", inquiries=items)
+    """The inbox, or with ?view=spam what the contact-form filter caught."""
+    spam_view = request.args.get("view") == "spam"
+    items = (
+        ProjectInquiry.query.filter_by(is_spam=spam_view)
+        .order_by(ProjectInquiry.created_at.desc())
+        .all()
+    )
+    return render_template(
+        "admin/inquiries.html",
+        inquiries=items,
+        spam_view=spam_view,
+        spam_count=ProjectInquiry.query.filter_by(is_spam=True).count(),
+    )
+
+
+@bp.route("/inquiries/<int:inquiry_id>/not-spam", methods=["POST"])
+@admin_required
+def inquiry_not_spam(inquiry_id):
+    """Restore a real inquiry the filter caught. No email is sent retroactively."""
+    inquiry = ProjectInquiry.query.get_or_404(inquiry_id)
+    inquiry.is_spam = False
+    inquiry.spam_reason = None
+    db.session.commit()
+    flash(f"Moved {inquiry.name}'s inquiry to the inbox. No email was sent: "
+          "reply to them directly.", "success")
+    return redirect(url_for("admin.inquiries", view="spam"))
+
+
+@bp.route("/inquiries/delete-spam", methods=["POST"])
+@admin_required
+def inquiries_delete_spam():
+    removed = ProjectInquiry.query.filter_by(is_spam=True).delete(synchronize_session=False)
+    db.session.commit()
+    flash(f"Deleted {removed} spam inquir{'y' if removed == 1 else 'ies'}.", "info")
+    return redirect(url_for("admin.inquiries"))
 
 
 @bp.route("/payments")

@@ -1,5 +1,5 @@
 from flask_wtf import FlaskForm
-from wtforms import StringField, TextAreaField, SelectField
+from wtforms import HiddenField, StringField, TextAreaField, SelectField
 from wtforms.validators import DataRequired, Email, Length, Optional, Length as MaxLen
 
 
@@ -33,3 +33,7 @@ class ProjectInquiryForm(FlaskForm):
     # Honeypot field: real users never see/fill this (hidden via CSS).
     # Any non-empty value marks the submission as spam server-side.
     website = StringField("Website", validators=[Optional()])
+
+    # Signed "when was this form shown" (app/contact/spam.py): a submission
+    # seconds after the page loaded is a script, not a person.
+    rendered_at = HiddenField()

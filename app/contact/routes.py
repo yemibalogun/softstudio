@@ -3,6 +3,7 @@ from flask import Blueprint, render_template, redirect, url_for, request
 
 from app.extensions import db, limiter
 from app.contact.forms import ProjectInquiryForm
+from app.contact.spam import render_token, seconds_since_render, spam_reason
 from app.models import ProjectInquiry
 from app import emails
 
@@ -17,9 +18,15 @@ def _clean(text: str | None) -> str | None:
 
 
 @bp.route("/", methods=["GET", "POST"])
-@limiter.limit("5 per hour")
+# Sending only: limiting the page itself locked out real visitors who simply
+# reloaded it while a bot was hammering the form.
+@limiter.limit("5 per hour", methods=["POST"])
 def index():
     form = ProjectInquiryForm()
+    if request.method == "GET":
+        # Stamped when the page is shown, never on a submission: a bot that
+        # leaves the field out must not be handed a fresh one.
+        form.rendered_at.data = render_token()
 
     if form.validate_on_submit():
         if form.website.data:
@@ -43,11 +50,22 @@ def index():
         inquiry.ip_address = request.remote_addr
         inquiry.user_agent = request.headers.get("User-Agent", "")[:255]
 
+        inquiry.spam_reason = spam_reason(
+            inquiry.project_description,
+            " ".join(filter(None, [inquiry.current_process, inquiry.desired_outcome, inquiry.company])),
+            seconds_since_render(form.rendered_at.data),
+        )
+        inquiry.is_spam = inquiry.spam_reason is not None
+
         db.session.add(inquiry)
         db.session.commit()
 
-        emails.send_inquiry_admin_notification(inquiry)
-        emails.send_inquiry_confirmation(inquiry)
+        # Spam gets the same "thanks" page - telling a bot it was caught only
+        # teaches it - but no email: not to us, and not to the address it
+        # typed, which is usually a real stranger's.
+        if not inquiry.is_spam:
+            emails.send_inquiry_admin_notification(inquiry)
+            emails.send_inquiry_confirmation(inquiry)
 
         return redirect(url_for("contact.success"))
 

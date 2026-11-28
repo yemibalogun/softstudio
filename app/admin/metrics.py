@@ -183,7 +183,11 @@ def emails_collected(since: datetime) -> dict:
     """Every way an address reaches us, counted in one place."""
     waitlist = _count_since(WaitlistSubscriber, since)
     downloads = _count_since(DownloadRequest, since)
-    inquiries = _count_since(ProjectInquiry, since)
+    real = ProjectInquiry.is_spam.is_(False)
+    inquiries = (
+        db.session.query(func.count(ProjectInquiry.id))
+        .filter(ProjectInquiry.created_at >= since, real).scalar() or 0
+    )
     return {
         "waitlist": waitlist,
         "downloads": downloads,
@@ -194,7 +198,7 @@ def emails_collected(since: datetime) -> dict:
         ) + (
             db.session.query(func.count(DownloadRequest.id)).scalar() or 0
         ) + (
-            db.session.query(func.count(ProjectInquiry.id)).scalar() or 0
+            db.session.query(func.count(ProjectInquiry.id)).filter(real).scalar() or 0
         ),
     }
 

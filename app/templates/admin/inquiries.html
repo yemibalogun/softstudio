@@ -4,11 +4,29 @@
 
 {% block admin_content %}
 
-<div class="mb-8">
-  <h1 class="text-3xl font-bold">Project Inquiries</h1>
-  <p class="mt-1 text-base-content/60">
-    Review project inquiries submitted through the website.
-  </p>
+<div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <h1 class="text-3xl font-bold">Project Inquiries</h1>
+    <p class="mt-1 text-base-content/60">
+      {% if spam_view %}
+        Caught by the spam filter. These sent no email to anyone. They are deleted
+        after 30 days; restore any that are real.
+      {% else %}
+        Review project inquiries submitted through the website.
+      {% endif %}
+    </p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <a href="{{ url_for('admin.inquiries') }}" class="btn btn-sm {{ 'btn-ghost' if spam_view else 'btn-primary' }}">Inbox</a>
+    <a href="{{ url_for('admin.inquiries', view='spam') }}" class="btn btn-sm {{ 'btn-primary' if spam_view else 'btn-ghost' }}">Spam ({{ spam_count }})</a>
+    {% if spam_view and inquiries %}
+      <form method="POST" action="{{ url_for('admin.inquiries_delete_spam') }}"
+            data-confirm="Delete all {{ spam_count }} spam inquiries for good?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-error btn-outline btn-sm">Delete all spam</button>
+      </form>
+    {% endif %}
+  </div>
 </div>
 
 {% if inquiries %}
@@ -24,8 +42,9 @@
             <th>Name</th>
             <th>Email</th>
             <th>Type</th>
-            <th>Status</th>
+            <th>{{ "Why" if spam_view else "Status" }}</th>
             <th>Received</th>
+            {% if spam_view %}<th></th>{% endif %}
           </tr>
         </thead>
 
@@ -50,6 +69,9 @@
                 {{ inquiry.project_type }}
               </td>
 
+              {% if spam_view %}
+              <td><span class="badge badge-ghost">{{ inquiry.spam_reason or "flagged" }}</span></td>
+              {% else %}
               <td>
                 {% if inquiry.status == 'qualified' %}
                   <span class="badge badge-success">
@@ -62,9 +84,18 @@
                 {% endif %}
               </td>
 
+              {% endif %}
               <td class="whitespace-nowrap text-sm text-base-content/60">
                 {{ inquiry.created_at | datefmt }}
               </td>
+              {% if spam_view %}
+              <td>
+                <form method="POST" action="{{ url_for('admin.inquiry_not_spam', inquiry_id=inquiry.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-ghost btn-xs">Not spam</button>
+                </form>
+              </td>
+              {% endif %}
 
             </tr>
           {% endfor %}
