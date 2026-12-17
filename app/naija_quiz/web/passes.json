@@ -1,0 +1,8 @@
+{
+  "currency": "NGN",
+  "plans": {
+    "weekly": { "amount": 500, "days": 7 },
+    "monthly": { "amount": 1500, "days": 30 },
+    "exam": { "amount": 2000, "days": 60 }
+  }
+}

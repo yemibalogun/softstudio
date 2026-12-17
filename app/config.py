@@ -86,6 +86,10 @@ class BaseConfig:
     PAYMENT_PUBLIC_KEY = os.environ.get("PAYMENT_PUBLIC_KEY")
     PAYMENT_WEBHOOK_SECRET = os.environ.get("PAYMENT_WEBHOOK_SECRET")
     DEFAULT_CURRENCY = os.environ.get("DEFAULT_CURRENCY", "NGN")
+    # Naija Current Affairs Pass (app/naija_quiz/routes.py). Separate from the
+    # keys above so the game can take payments while courses do not.
+    NAIJA_QUIZ_FLW_PUBLIC_KEY = os.environ.get("NAIJA_QUIZ_FLW_PUBLIC_KEY")
+    NAIJA_QUIZ_FLW_SECRET_KEY = os.environ.get("NAIJA_QUIZ_FLW_SECRET_KEY")
 
     # Uploads
     MAX_CONTENT_LENGTH = 8 * 1024 * 1024  # 8 MB, whole request (Flask returns 413 above this)

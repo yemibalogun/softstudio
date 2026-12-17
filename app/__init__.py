@@ -107,6 +107,7 @@ def _register_blueprints(app: Flask) -> None:
     from app.reels.routes import bp as reels_bp
     from app.instagram.routes import bp as instagram_bp
     from app.unsubscribe.routes import bp as consent_bp
+    from app.naija_quiz.routes import bp as naija_quiz_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp, url_prefix="/auth")
@@ -124,6 +125,7 @@ def _register_blueprints(app: Flask) -> None:
     app.register_blueprint(reels_bp)
     app.register_blueprint(instagram_bp)
     app.register_blueprint(consent_bp)
+    app.register_blueprint(naija_quiz_bp)
 
 
 def _register_error_handlers(app: Flask) -> None:
