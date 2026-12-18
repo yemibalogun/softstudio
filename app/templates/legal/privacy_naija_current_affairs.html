@@ -1,0 +1,85 @@
+{% extends "legal/_legal_base.html" %}
+
+{#
+  Privacy policy for the Naija Current Affairs Android app. The app and its
+  Google Play listing both link here, so it must name the app and match the
+  app's Data safety answers (no data collected or shared).
+#}
+
+{% set crumbs = [("Privacy Policy", url_for("legal.privacy")), ("Naija Current Affairs", None)] %}
+
+{% block title %}Naija Current Affairs Privacy Policy — {{ site_name }}{% endblock %}
+
+{% block legal_title %}Naija Current Affairs Privacy Policy{% endblock %}
+
+{% block effective_date %}December 17, 2026{% endblock %}
+
+{% block legal_body %}
+
+<p>
+  Naija Current Affairs ("the app") is an independent quiz and study app from
+  {{ site_name }}. This policy covers the Android app. For this website, and
+  the version of the game you play on it, see our
+  <a href="{{ url_for('legal.privacy') }}">Privacy Policy</a>.
+</p>
+
+
+<h2>Information We Collect</h2>
+
+<p>
+  <strong>None.</strong> The app does not collect, store on any server,
+  share or sell any personal or usage data. It has no accounts, no analytics,
+  no advertising and no crash reporting, and it does not request permission
+  to use the internet, so it cannot send anything off your device by itself.
+</p>
+
+
+<h2>Information Kept on Your Device</h2>
+
+<p>
+  The name and state you enter, your answers, scores, streak and badges are
+  kept in the app's private storage on your phone. Android's own device
+  backup may include them if you have backup turned on. You can delete them
+  at any time with "Reset my progress" in the app's settings, by clearing
+  the app's data, or by uninstalling the app.
+</p>
+
+
+<h2>Things You Choose to Send</h2>
+
+<p>
+  When you share a score or a challenge, the app passes that text to the app
+  you pick, such as WhatsApp. When you report a problem with a question, your
+  own email app opens with a message to us that you can read and change
+  before sending. If you send it, we receive your email address and what you
+  wrote, and use them only to deal with the report. Links to official
+  websites open in your browser, where those sites' own policies apply.
+</p>
+
+
+<h2>Children</h2>
+
+<p>
+  The app is intended for people aged 16 and over, and collects no
+  information from anyone.
+</p>
+
+
+<h2>Changes to This Policy</h2>
+
+<p>
+  If this policy changes, the new version will be published at this address
+  with a new effective date.
+</p>
+
+
+<h2>Contact</h2>
+
+<p>
+  Questions about this policy can be sent to
+  <a href="mailto:{{ config.ADMIN_EMAIL }}">
+    {{ config.ADMIN_EMAIL }}
+  </a>.
+</p>
+
+{% endblock %}

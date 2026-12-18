@@ -14,6 +14,12 @@ def privacy_jswm_abbreviator():
     return render_template("legal/privacy_jswm_abbreviator.html")
 
 
+@bp.route("/privacy/naija-current-affairs")
+def privacy_naija_current_affairs():
+    # Linked from the Android app and its Google Play listing; keep this URL stable.
+    return render_template("legal/privacy_naija_current_affairs.html")
+
+
 @bp.route("/cookies")
 def cookies():
     return render_template("legal/cookies.html")

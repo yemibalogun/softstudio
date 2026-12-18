@@ -34,3 +34,15 @@ def test_the_app_privacy_page_answers_with_a_trailing_slash(client):
 
 def test_the_app_privacy_page_is_in_the_sitemap(client):
     assert "/privacy/jswm-abbreviator</loc>" in client.get("/sitemap.xml").data.decode()
+
+
+def test_the_quiz_app_privacy_page_matches_what_the_app_does(client, app):
+    page = _text(client, "/privacy/naija-current-affairs")
+    assert "<title>Naija Current Affairs Privacy Policy" in page
+    for phrase in ("does not collect, store on any server, share or sell",
+                   "does not request permission to use the internet",
+                   "Reset my progress",
+                   "When you report a problem with a question"):
+        assert phrase in page
+    assert app.config["ADMIN_EMAIL"] in page
+    assert "/privacy/naija-current-affairs</loc>" in client.get("/sitemap.xml").data.decode()
