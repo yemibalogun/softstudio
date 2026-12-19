@@ -11,13 +11,16 @@ copies, so it must stay stable.
 """
 import json
 import re
+from datetime import datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
 
 import requests
 from flask import Blueprint, abort, current_app, jsonify, make_response, request, send_from_directory
+from sqlalchemy.exc import IntegrityError
 
-from app.extensions import csrf, limiter
+from app.extensions import csrf, db, limiter
+from app.models import NaijaQuizPayment
 
 bp = Blueprint("naija_quiz", __name__)
 
@@ -37,6 +40,12 @@ FILE_TYPES = {
 FLUTTERWAVE_VERIFY_URL = "https://api.flutterwave.com/v3/transactions/{id}/verify"
 # nca-<plan>-<time>-<random>, made by the game when checkout opens.
 TX_REF_RE = re.compile(r"nca-([a-z]+)-[a-z0-9]{4,20}-[a-z0-9]{4,20}")
+
+# A confirmed payment unlocks one Pass. For this long afterwards the same request
+# is answered "yes" again, so a player whose connection dropped before the first
+# answer arrived (the game retries) still gets the Pass they paid for.
+RETRY_WINDOW = timedelta(minutes=15)
+ALREADY_USED = "This payment has already been used to unlock a Pass."
 
 
 def _content_security_policy() -> str:
@@ -97,7 +106,8 @@ def verify_payment():
     Ask Flutterwave whether a payment is real before the game grants a Pass.
 
     Nothing the browser says about price or status is trusted: the plan comes
-    from our own reference, and its price from passes.json.
+    from our own reference, and its price from passes.json. Each payment is
+    recorded, so it unlocks one Pass only.
     """
     secret = current_app.config["NAIJA_QUIZ_FLW_SECRET_KEY"]
     if not secret:
@@ -116,6 +126,11 @@ def verify_payment():
     if plan is None:
         return _refuse(400, "Unknown payment reference.")
 
+    # Seen before: answer without asking Flutterwave again.
+    earlier = NaijaQuizPayment.query.filter_by(transaction_id=transaction_id).first()
+    if earlier is not None:
+        return _answer_again(earlier, tx_ref)
+
     try:
         reply = requests.get(
             FLUTTERWAVE_VERIFY_URL.format(id=transaction_id),
@@ -126,24 +141,53 @@ def verify_payment():
         current_app.logger.warning("Flutterwave could not be reached to verify %s", tx_ref)
         return _refuse(502, "Couldn't reach Flutterwave. Please try again.")
 
-    if not _is_paid(reply, tx_ref, plan["amount"], passes["currency"]):
+    paid = _paid_amount(reply, tx_ref, plan["amount"], passes["currency"])
+    if paid is None:
         current_app.logger.warning("payment %s not confirmed (HTTP %s)", tx_ref, reply.status_code)
         return _refuse(402, "This payment could not be confirmed.")
-    return jsonify({"ok": True, "plan": match.group(1), "days": plan["days"]})
+
+    record = NaijaQuizPayment(
+        transaction_id=transaction_id, tx_ref=tx_ref, plan=match.group(1),
+        days=plan["days"], amount=paid, currency=passes["currency"],
+    )
+    db.session.add(record)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Another request recorded the same payment a moment ago.
+        db.session.rollback()
+        return _answer_again(NaijaQuizPayment.query.filter_by(transaction_id=transaction_id).one(), tx_ref)
+    return jsonify({"ok": True, "plan": record.plan, "days": record.days})
 
 
-def _is_paid(reply, tx_ref: str, price: int, currency: str) -> bool:
-    """Flutterwave's checklist: our reference, successful, right currency, enough money."""
+def _answer_again(record: NaijaQuizPayment, tx_ref: str):
+    """A payment already used: "yes" again only for the same checkout, and only briefly."""
+    confirmed = record.created_at
+    if confirmed.tzinfo is None:  # SQLite (the tests) drops the time zone
+        confirmed = confirmed.replace(tzinfo=timezone.utc)
+    if record.tx_ref == tx_ref and datetime.now(timezone.utc) - confirmed <= RETRY_WINDOW:
+        return jsonify({"ok": True, "plan": record.plan, "days": record.days})
+    current_app.logger.warning("payment %s offered again for %s", record.transaction_id, tx_ref)
+    return _refuse(409, ALREADY_USED)
+
+
+def _paid_amount(reply, tx_ref: str, price: int, currency: str) -> float | None:
+    """
+    Flutterwave's checklist: our reference, successful, right currency, enough
+    money. Returns the amount paid, or None if any of it fails.
+    """
     try:
         answer = reply.json()
         payment = answer["data"]
-        return (
+        amount = float(payment["amount"])
+        ok = (
             reply.ok
             and answer["status"] == "success"
             and payment["status"] == "successful"
             and payment["tx_ref"] == tx_ref
             and payment["currency"] == currency
-            and float(payment["amount"]) >= price
+            and amount >= price
         )
     except (ValueError, KeyError, TypeError):
-        return False
+        return None
+    return amount if ok else None

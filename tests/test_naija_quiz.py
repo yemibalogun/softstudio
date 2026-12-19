@@ -1,10 +1,12 @@
 """The Naija Current Affairs game at /naija-quiz/ and its payment check."""
 import json
 import re
+from datetime import datetime, timedelta, timezone
 
 import pytest
 import requests
 
+from app.models import NaijaQuizPayment
 from app.naija_quiz import routes
 
 SECRET = "FLWSECK-not-a-real-key"
@@ -168,6 +170,69 @@ def test_flutterwave_being_down_can_be_retried(client, keys, monkeypatch):
     # The game retries on 502 and gives up on anything else.
     flutterwave(monkeypatch, requests.ConnectionError("down"))
     assert verify(client).status_code == 502
+
+
+# ------------------------------------------------------- one payment, one Pass
+
+def test_a_confirmed_payment_is_recorded_without_personal_details(client, keys, monkeypatch):
+    flutterwave(monkeypatch, amount=1500.0)
+    assert verify(client).status_code == 200
+    record = NaijaQuizPayment.query.one()
+    assert (record.transaction_id, record.tx_ref, record.plan, record.days) == ("123", REF, "monthly", 30)
+    assert (float(record.amount), record.currency) == (1500.0, "NGN")
+    assert not {"email", "name", "customer"} & set(NaijaQuizPayment.__table__.columns.keys())
+
+
+def test_a_refused_payment_is_not_recorded(client, keys, monkeypatch):
+    flutterwave(monkeypatch, status="failed")
+    assert verify(client).status_code == 402
+    assert NaijaQuizPayment.query.count() == 0
+
+
+def test_a_payment_cannot_unlock_a_second_pass(client, db, keys, monkeypatch):
+    calls = flutterwave(monkeypatch)
+    assert verify(client).status_code == 200
+    _age_records(db, minutes=16)
+    again = verify(client)
+    assert again.status_code == 409
+    assert again.json == {"ok": False, "error": routes.ALREADY_USED}
+    assert len(calls) == 1  # refused without asking Flutterwave again
+
+
+def test_the_same_checkout_retrying_soon_after_still_gets_its_pass(client, db, keys, monkeypatch):
+    # The game retries when the first answer is lost on a bad connection.
+    calls = flutterwave(monkeypatch)
+    first = verify(client)
+    _age_records(db, minutes=14)
+    second = verify(client)
+    assert second.status_code == 200 and second.json == first.json
+    assert len(calls) == 1
+    assert NaijaQuizPayment.query.count() == 1
+
+
+def test_someone_elses_reference_cannot_reuse_a_payment(client, keys, monkeypatch):
+    flutterwave(monkeypatch)
+    assert verify(client).status_code == 200
+    assert verify(client, tx_ref="nca-monthly-other123-copy4567").status_code == 409
+
+
+def test_two_requests_racing_with_one_payment_unlock_one_pass(client, db, keys, monkeypatch):
+    # The other request records the payment while this one waits for Flutterwave.
+    def get(url, **kwargs):
+        db.session.add(NaijaQuizPayment(transaction_id="123", tx_ref="nca-monthly-other123-copy4567", plan="monthly",
+                                        days=30, amount=1500, currency="NGN"))
+        db.session.commit()
+        return Reply({"status": "success", "data": {"status": "successful", "tx_ref": REF, "currency": "NGN", "amount": 1500}})
+
+    monkeypatch.setattr(routes.requests, "get", get)
+    assert verify(client).status_code == 409
+    assert NaijaQuizPayment.query.count() == 1
+
+
+def _age_records(db, minutes):
+    for record in NaijaQuizPayment.query.all():
+        record.created_at = datetime.now(timezone.utc) - timedelta(minutes=minutes)
+    db.session.commit()
 
 
 @pytest.mark.parametrize("changes", [

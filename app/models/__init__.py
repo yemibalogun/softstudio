@@ -53,6 +53,7 @@ from app.models.consent import CookieConsent  # noqa: E402,F401
 from app.models.analytics import PageView, ErrorEvent  # noqa: E402,F401
 from app.models.subscription import ServiceSubscription, ServicePayment  # noqa: E402,F401
 from app.models.instagram import InstagramPost  # noqa: E402,F401
+from app.models.naija_quiz import NaijaQuizPayment  # noqa: E402,F401
 
 __all__ = [
     "User", "Role", "OAuthIdentity", "UserSession",
@@ -65,4 +66,5 @@ __all__ = [
     "Product", "WaitlistSubscriber", "DownloadRequest", "InstagramPost",
     "Testimonial", "CookieConsent",
     "PageView", "ErrorEvent", "ServiceSubscription", "ServicePayment",
+    "NaijaQuizPayment",
 ]
