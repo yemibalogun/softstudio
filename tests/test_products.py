@@ -412,3 +412,13 @@ def test_product_admin_is_closed_to_non_admins(client, user, product):
         f"/admin/products/{product.id}/waitlist",
     ):
         assert client.get(path).status_code == 403
+
+
+def test_other_links_are_not_moved_on_android(client, db, product):
+    product.waitlist_enabled = False
+    product.cta_label = "Open"
+    product.cta_url = "https://example.com/"
+    db.session.commit()
+    html = client.get(f"/products/{product.slug}").data.decode()
+    assert 'href="https://example.com/"' in html
+    assert "data-primary-on-android" not in html

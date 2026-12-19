@@ -54,16 +54,18 @@
         <span class="accent-rule mt-8" data-reveal="rule"></span>
         <p class="lede mt-7 max-w-2xl" data-reveal>{{ product.short_description }}</p>
 
+        {# A Google Play link becomes the main button on Android phones (js/product-platform.js). #}
+        {% set play_url = product.cta_url if product.cta_url and product.cta_url.startswith("https://play.google.com/") else None %}
         <div class="mt-10 flex flex-wrap items-center gap-3" data-reveal>
           {% if download_offered %}
-            <a href="#download" class="btn btn-primary">
+            <a href="#download" class="btn btn-primary"{% if play_url %} data-primary-off-android{% endif %}>
               Download{% if product.download_platform %} for {{ product.download_platform }}{% endif %}
             </a>
           {% endif %}
           {% if product.waitlist_enabled %}
             <a href="#waitlist" class="btn {{ 'btn-outline' if download_offered else 'btn-primary' }}">Join the waitlist</a>
           {% elif product.cta_url %}
-            <a href="{{ product.cta_url }}" class="btn {{ 'btn-outline' if download_offered else 'btn-primary' }}">{{ product.cta_label or "Open" }}</a>
+            <a href="{{ product.cta_url }}" class="btn {{ 'btn-outline' if download_offered else 'btn-primary' }}"{% if play_url and download_offered %} data-primary-on-android{% endif %}>{{ product.cta_label or "Open" }}</a>
           {% endif %}
 
           {# Share: native sheet where the browser has one, copy-link everywhere else. #}
@@ -301,4 +303,5 @@
 
 {% block extra_js %}
 <script src="{{ url_for('static', filename='js/product-share.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/product-platform.js') }}" defer></script>
 {% endblock %}

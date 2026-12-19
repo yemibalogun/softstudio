@@ -690,3 +690,13 @@ def test_the_csv_export_cannot_smuggle_spreadsheet_formulas(client, app, db, adm
     assert "'=HYPERLINK" in body
     assert ',=HYPERLINK' not in body and '\n=HYPERLINK' not in body
     assert "x@example.com" in body
+
+
+def test_a_google_play_link_is_marked_to_lead_on_android_phones(client, db, product):
+    product.cta_label = "Get it on Google Play"
+    product.cta_url = "https://play.google.com/store/apps/details?id=com.jaybalostudio.jswm"
+    db.session.commit()
+    html = client.get("/products/jswm-abbreviator").data.decode()
+    assert 'class="btn btn-primary" data-primary-off-android' in html          # Download for Windows
+    assert 'class="btn btn-outline" data-primary-on-android>Get it on Google Play' in html
+    assert "js/product-platform.js" in html
