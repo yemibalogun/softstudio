@@ -1,5 +1,6 @@
 import bleach
-from flask import Blueprint, render_template, redirect, url_for, request
+from flask import Blueprint, flash, render_template, redirect, url_for, request
+from flask_wtf.csrf import CSRFError
 
 from app.extensions import db, limiter
 from app.contact.forms import ProjectInquiryForm
@@ -70,6 +71,25 @@ def index():
         return redirect(url_for("contact.success"))
 
     return render_template("contact/index.html", form=form)
+
+
+@bp.errorhandler(CSRFError)
+def expired_form(err):
+    """
+    The form's security token did not check out - usually a session that
+    lapsed while someone was writing a long brief, or a browser that dropped
+    the cookie. A bare "Bad request" page would throw their text away, so
+    show the form again, filled in as they left it, with a fresh token.
+    Nothing is saved or sent: they only have to press Send again.
+    """
+    from app import _record_error_event
+    _record_error_event(400, err)
+    # Keeps what they typed, render stamp included, so the spam filter's
+    # timing check still measures from when they first opened the page.
+    form = ProjectInquiryForm(formdata=request.form)
+    flash("Your session expired before the form was sent. Everything you wrote is "
+          "still here - please press Send again.", "warning")
+    return render_template("contact/index.html", form=form), 400
 
 
 @bp.route("/success")

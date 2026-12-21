@@ -10,6 +10,13 @@ from app import emails
 bp = Blueprint("account", __name__)
 
 
+# /account on its own had no page; people (and robots.txt readers) type it.
+@bp.route("/")
+@login_required
+def index():
+    return redirect(url_for("account.profile"))
+
+
 @bp.route("/profile")
 @login_required
 def profile():

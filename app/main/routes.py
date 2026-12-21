@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template
+from flask import Blueprint, redirect, render_template, url_for
 
 from app.models import Project, Course, Service, Testimonial, Product
 
@@ -114,3 +114,30 @@ def sitemap():
     xml = f'<?xml version="1.0" encoding="UTF-8"?>' \
           f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{xml_items}</urlset>'
     return Response(xml, mimetype="application/xml")
+
+
+# Addresses people guess for pages that live elsewhere. Permanent, so search
+# engines and old links settle on the real page.
+@bp.route("/about/team")
+def about_team():
+    return redirect(url_for("main.about"), code=301)
+
+
+@bp.route("/about/contact")
+def about_contact():
+    return redirect(url_for("contact.index"), code=301)
+
+
+@bp.route("/auth")
+def auth_root():
+    return redirect(url_for("auth.login"), code=301)
+
+
+@bp.route("/favicon.png")
+def favicon_png():
+    """Some apps and crawlers ask for /favicon.png rather than /favicon.ico."""
+    from flask import current_app, send_from_directory
+    return send_from_directory(
+        f"{current_app.static_folder}/images/brand", "favicon-32x32.png",
+        mimetype="image/png", max_age=60 * 60 * 24 * 30,
+    )

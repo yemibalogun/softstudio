@@ -13,7 +13,7 @@ Two rules hold everywhere in this module:
 import hashlib
 import re
 from datetime import date, datetime, timedelta, timezone
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from flask import current_app, request
 
@@ -46,7 +46,10 @@ _PROBE_PATH_RE = re.compile(
     r"|/wp-(?:admin|content|includes|json|login|config|cron|signup|trackback|links|load|mail"
     r"|settings|blog-header|activate|comments-post)"   # WordPress's own folders and files
     r"|/(?:wp|wordpress|xmlrpc|phpmyadmin|pma|cgi-bin|administrator|vendor/phpunit"
-    r"|media/system/js|boaform|hnap1|actuator|solr|owa|autodiscover)(?:/|$|\.)"
+    r"|media/system/js|boaform|hnap1|actuator|solr|owa|autodiscover"
+    r"|livewire|_ignition|telescope)(?:/|$|\.)"                # ...and Laravel's
+    r"|./(?:robots\.txt|sitemap\.xml|security\.txt)$"         # root-only files asked for in a folder
+    r"|[\"'<>]|^/(?:null|undefined|none|nan)/?$"            # quotes or a JS empty value: scraped, not linked
     r"|/\.(?!well-known/)[^/]+",                       # /.env, /.git/config, /.aws, /.DS_Store
     re.I,
 )
@@ -71,7 +74,11 @@ _PROBE_SHAPE_RE = re.compile(
 
 # 404s here are machine endpoints or admin-only pages, never a visitor's
 # broken link; their misses are probes (/internal/env, /admin/elmah.axd).
-_UNLOGGED_SECTIONS = frozenset({"admin", "internal", "static", "r"})  # /r/: reel links expire by design
+_UNLOGGED_SECTIONS = frozenset({
+    "admin", "internal", "static",
+    "r",            # reel links expire by design
+    "unsubscribe",  # a token that no longer (or never did) decode is not a broken link of ours
+})
 
 # Outside the site's sections, a "link from our own page" is only believed
 # for something that could be a page. Scanners fake a Referer of the home
@@ -83,8 +90,24 @@ _SECRETISH_RE = re.compile(
 )
 
 
+def _decoded(path: str) -> str:
+    """
+    The path with any percent-encoding undone, however many times it was
+    applied. Scanners double-encode (/%252Egit/HEAD reaches us as
+    /%2Egit/HEAD) precisely so that a check for "/." misses them.
+    """
+    for _ in range(3):
+        once = unquote(path)
+        if once == path:
+            break
+        path = once
+    return path
+
+
 def is_scanner_probe(path: str | None, query_string: str | bytes | None = None) -> bool:
     """True for requests that are bots probing for software this site does not run."""
+    if path:
+        path = _decoded(path)
     if path and "\ufffd" in path:
         return True  # bytes that are not valid UTF-8: no page of ours, only fuzzers
     if path and (_PROBE_PATH_RE.search(path) or (
@@ -125,7 +148,17 @@ def _linked_from_our_own_page(path: str, referrer: str | None) -> bool:
     parts = urlsplit(referrer)
     site_host = (urlsplit(current_app.config.get("SITE_URL", "")).hostname or "").removeprefix("www.")
     host = (parts.hostname or "").removeprefix("www.")
-    return bool(site_host) and host == site_host and (parts.path or "/") != path
+    if not site_host or host != site_host:
+        return False
+
+    # Compared decoded and with doubled slashes collapsed, so "//env" and
+    # "/%252Egit/index" are still recognised as the page pointing at itself.
+    def norm(p: str) -> str:
+        return re.sub(r"/{2,}", "/", _decoded(p or "/"))
+    ref_path = norm(parts.path)
+    # robots.txt lists paths precisely so that crawlers stay out of them; a
+    # bot that goes there anyway was not following a link of ours.
+    return ref_path not in (norm(path), "/robots.txt")
 
 
 def is_reportable_404(path: str | None, query_string: str | bytes | None = None,
@@ -144,6 +177,8 @@ def is_reportable_404(path: str | None, query_string: str | bytes | None = None,
     first = path.lstrip("/").split("/", 1)[0]
     if first in _UNLOGGED_SECTIONS or is_scanner_probe(path, query_string):
         return False
+    if referrer and urlsplit(referrer).path == "/robots.txt":
+        return False  # a crawler reading our Disallow lines, see _linked_from_our_own_page
     if first in site_sections():
         return True
     return _linked_from_our_own_page(path, referrer) and not _SECRETISH_RE.search(path)
