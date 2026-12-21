@@ -16,7 +16,8 @@ from html import escape
 from pathlib import Path
 
 import requests
-from flask import Blueprint, abort, current_app, jsonify, make_response, request, send_from_directory
+from flask import (Blueprint, abort, current_app, jsonify, make_response, redirect, request,
+                   send_from_directory, url_for)
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import csrf, db, limiter
@@ -83,6 +84,14 @@ def file(filename):
     mimetype = FILE_TYPES.get(Path(filename).suffix)
     if mimetype is None:
         abort(404)
+    current = _current_build_of(filename)
+    if current is not None:
+        # A page loaded before the last deploy asks for the old build's
+        # hashed file, which is gone. Send it to this build's, unstored, so
+        # the game still loads instead of showing up unstyled.
+        response = redirect(url_for("naija_quiz.file", filename=current), code=302)
+        response.headers["Cache-Control"] = "no-store"
+        return response
     response = send_from_directory(WEB_DIR, filename, mimetype=mimetype)
     # Names in assets/ contain a hash of their content, so they never change.
     response.headers["Cache-Control"] = (
@@ -92,6 +101,22 @@ def file(filename):
         # Flutterwave's checkout shows our logo, loading it from their domain.
         response.headers["Access-Control-Allow-Origin"] = "*"
     return response
+
+
+_BUILD_ASSET_RE = re.compile(r"^assets/(index)-[A-Za-z0-9_-]+\.(css|js)$")
+
+
+def _current_build_of(filename: str) -> str | None:
+    """
+    For a missing hashed entry file of an older build (assets/index-<old>.css),
+    this build's file of the same kind; None when the file exists or is not one.
+    """
+    match = _BUILD_ASSET_RE.match(filename)
+    if match is None or (WEB_DIR / filename).is_file():
+        return None
+    stem, suffix = match.groups()
+    found = sorted((WEB_DIR / "assets").glob(f"{stem}-*.{suffix}"))
+    return f"assets/{found[0].name}" if len(found) == 1 else None
 
 
 def _refuse(status: int, message: str):
