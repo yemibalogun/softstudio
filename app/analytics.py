@@ -150,6 +150,7 @@ def _linked_from_our_own_page(path: str, referrer: str | None) -> bool:
     host = (parts.hostname or "").removeprefix("www.")
     if not site_host or host != site_host:
         return False
+
     # Compared decoded and with doubled slashes collapsed, so "//env" and
     # "/%252Egit/index" are still recognised as the page pointing at itself.
     def norm(p: str) -> str:
