@@ -169,6 +169,25 @@ def test_waitlist_form_shown_only_when_enabled(client, db, product):
     assert b"Join the Waitlist" not in client.get(f"/products/{product.slug}").data
 
 
+def test_link_button_shows_and_leads_while_the_waitlist_is_open(client, db, product):
+    product.cta_label = "Play the game"
+    product.cta_url = "https://jaybalostudio.com/naija-quiz/"
+    db.session.commit()
+
+    html = client.get(f"/products/{product.slug}").get_data(as_text=True)
+
+    play = re.search(r'<a href="https://jaybalostudio\.com/naija-quiz/" class="btn ([\w-]+)"[^>]*>Play the game</a>', html)
+    waitlist = re.search(r'<a href="#waitlist" class="btn ([\w-]+)">Join the waitlist</a>', html)
+    assert play and play.group(1) == "btn-primary"
+    assert waitlist and waitlist.group(1) == "btn-outline"
+    assert play.start() < waitlist.start()
+
+
+def test_waitlist_button_leads_when_there_is_no_link(client, product):
+    html = client.get(f"/products/{product.slug}").get_data(as_text=True)
+    assert '<a href="#waitlist" class="btn btn-primary">Join the waitlist</a>' in html
+
+
 def test_valid_email_registers(client, product):
     resp = client.post(
         f"/products/{product.slug}/waitlist",

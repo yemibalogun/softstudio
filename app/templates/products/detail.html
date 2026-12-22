@@ -62,10 +62,13 @@
               Download{% if product.download_platform %} for {{ product.download_platform }}{% endif %}
             </a>
           {% endif %}
-          {% if product.waitlist_enabled %}
-            <a href="#waitlist" class="btn {{ 'btn-outline' if download_offered else 'btn-primary' }}">Join the waitlist</a>
-          {% elif product.cta_url %}
+          {# The CTA link (e.g. "Play the game") shows even while a waitlist is open,
+             and leads; the waitlist button then sits beside it as a secondary. #}
+          {% if product.cta_url %}
             <a href="{{ product.cta_url }}" class="btn {{ 'btn-outline' if download_offered else 'btn-primary' }}"{% if play_url and download_offered %} data-primary-on-android{% endif %}>{{ product.cta_label or "Open" }}</a>
+          {% endif %}
+          {% if product.waitlist_enabled %}
+            <a href="#waitlist" class="btn {{ 'btn-outline' if download_offered or product.cta_url else 'btn-primary' }}">Join the waitlist</a>
           {% endif %}
 
           {# Share: native sheet where the browser has one, copy-link everywhere else. #}
