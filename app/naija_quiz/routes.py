@@ -63,6 +63,47 @@ def _content_security_policy() -> str:
     )
 
 
+# ---- links that open the Android app (Android App Links) ----
+ANDROID_PACKAGE = "com.jaybalostudio.naijaca"
+# SHA-256 fingerprint of the *app signing key*, from Play Console > App integrity >
+# App signing. Google Play re-signs the app, so the upload key's is no use here.
+# It is public, not a secret. While this is empty, assetlinks.json answers 404
+# and duel links simply open the website.
+ANDROID_CERT_SHA256: list[str] = []
+
+
+@bp.route("/.well-known/assetlinks.json")
+@limiter.exempt
+def assetlinks():
+    """Tells Android that the app may open this site's links. It must not redirect."""
+    if not ANDROID_CERT_SHA256:
+        abort(404)
+    response = jsonify([{
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {
+            "namespace": "android_app",
+            "package_name": ANDROID_PACKAGE,
+            "sha256_cert_fingerprints": ANDROID_CERT_SHA256,
+        },
+    }])
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return response
+
+
+@bp.route("/naija-quiz/c")
+@limiter.exempt
+def duel_link():
+    """
+    Where duel links point: /naija-quiz/c#/duel?... The app claims exactly this
+    address, so other game links keep opening in the browser. For everyone else
+    it leads to the game. The duel is after the #, which browsers carry over a
+    redirect and never send here, so the target must not contain a # of its own.
+    """
+    response = redirect(url_for("naija_quiz.index"), code=302)
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return response
+
+
 # Exempt from the sitewide 200-an-hour limit: a campus or a mobile network can
 # put thousands of players behind one IP address.
 @bp.route("/naija-quiz/")

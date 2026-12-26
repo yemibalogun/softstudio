@@ -76,6 +76,7 @@ _PROBE_SHAPE_RE = re.compile(
 # broken link; their misses are probes (/internal/env, /admin/elmah.axd).
 _UNLOGGED_SECTIONS = frozenset({
     "admin", "internal", "static",
+    ".well-known",  # only assetlinks.json (naija_quiz); the rest is bots and other companies' checkers
     "r",            # reel links expire by design
     "unsubscribe",  # a token that no longer (or never did) decode is not a broken link of ours
 })

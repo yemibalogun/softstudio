@@ -66,6 +66,40 @@ def test_the_address_without_a_slash_redirects(client):
     assert response.location.endswith("/naija-quiz/")
 
 
+# ------------------------------------------------------------------ duel links and the Android app
+
+def test_a_duel_link_leads_to_the_game(client):
+    response = client.get("/naija-quiz/c?fbclid=x")
+    assert response.status_code == 302
+    # A # here would replace the duel the browser is carrying.
+    assert response.location.endswith("/naija-quiz/")
+    assert client.get("/naija-quiz/c", follow_redirects=True).status_code == 200
+
+
+def test_the_app_is_not_announced_without_its_fingerprint(client, monkeypatch):
+    monkeypatch.setattr(routes, "ANDROID_CERT_SHA256", [])
+    assert client.get("/.well-known/assetlinks.json").status_code == 404
+
+
+def test_the_app_may_open_our_links(client, monkeypatch):
+    monkeypatch.setattr(routes, "ANDROID_CERT_SHA256", ["TEST"])
+    response = client.get("/.well-known/assetlinks.json")
+    assert response.status_code == 200
+    assert response.mimetype == "application/json"
+    [statement] = response.json
+    assert statement["relation"] == ["delegate_permission/common.handle_all_urls"]
+    assert statement["target"] == {
+        "namespace": "android_app",
+        "package_name": "com.jaybalostudio.naijaca",
+        "sha256_cert_fingerprints": ["TEST"],
+    }
+
+
+def test_fingerprints_look_like_sha256():
+    for fingerprint in routes.ANDROID_CERT_SHA256:
+        assert re.fullmatch(r"([0-9A-F]{2}:){31}[0-9A-F]{2}", fingerprint)
+
+
 def test_scripts_use_the_type_nginx_compresses(client):
     script = re.search(r'src="\./(assets/[^"]+\.js)"', client.get("/naija-quiz/").text).group(1)
     response = client.get(f"/naija-quiz/{script}")
