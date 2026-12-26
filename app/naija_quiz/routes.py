@@ -69,7 +69,9 @@ ANDROID_PACKAGE = "com.jaybalostudio.naijaca"
 # App signing. Google Play re-signs the app, so the upload key's is no use here.
 # It is public, not a secret. While this is empty, assetlinks.json answers 404
 # and duel links simply open the website.
-ANDROID_CERT_SHA256: list[str] = []
+ANDROID_CERT_SHA256: list[str] = [
+    "67:40:B8:15:25:BA:59:05:FD:5F:AC:1D:05:27:C6:94:87:C3:9F:C6:F1:4F:9D:FD:C9:7F:A2:03:4B:AC:93:6B",
+]
 
 
 @bp.route("/.well-known/assetlinks.json")
