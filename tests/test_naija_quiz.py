@@ -70,10 +70,12 @@ def test_the_address_without_a_slash_redirects(client):
 
 def test_a_duel_link_leads_to_the_game(client):
     response = client.get("/naija-quiz/c?fbclid=x")
-    assert response.status_code == 302
-    # A # here would replace the duel the browser is carrying.
-    assert response.location.endswith("/naija-quiz/")
-    assert client.get("/naija-quiz/c", follow_redirects=True).status_code == 200
+    # Not a redirect: link previews must find the share picture right here.
+    assert response.status_code == 200
+    assert 'property="og:image"' in response.text
+    game = client.get("/naija-quiz/")
+    assert response.data == game.data
+    assert response.headers["Content-Security-Policy"] == game.headers["Content-Security-Policy"]
 
 
 def test_the_app_is_not_announced_without_its_fingerprint(client, monkeypatch):

@@ -97,13 +97,12 @@ def assetlinks():
 def duel_link():
     """
     Where duel links point: /naija-quiz/c#/duel?... The app claims exactly this
-    address, so other game links keep opening in the browser. For everyone else
-    it leads to the game. The duel is after the #, which browsers carry over a
-    redirect and never send here, so the target must not contain a # of its own.
+    address, so other game links keep opening in the browser. Everyone else
+    gets the game itself, which reads the duel after the # (browsers never send
+    that here). It is not a redirect: some apps don't follow one when they make
+    a link preview, and showed duel links without the picture.
     """
-    response = redirect(url_for("naija_quiz.index"), code=302)
-    response.headers["Cache-Control"] = "public, max-age=3600"
-    return response
+    return index()
 
 
 # Exempt from the sitewide 200-an-hour limit: a campus or a mobile network can
