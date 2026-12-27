@@ -33,12 +33,22 @@
     {% endfor %}
   </nav>
 
-  <label class="mb-6 flex items-center gap-2 text-sm text-base-content/60">
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-3 text-sm text-base-content/60">
     <a class="link link-hover"
        href="{{ url_for('admin.errors_list', kind=kind, resolved=None if show_resolved else '1') }}">
       {{ "Hide resolved" if show_resolved else "Show resolved too" }}
     </a>
-  </label>
+    {% if errors and not show_resolved %}
+      <form method="POST" action="{{ url_for('admin.errors_resolve_all') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+        <button type="submit" class="btn btn-ghost btn-xs"
+                title="Anything that happens again reappears here by itself">
+          Resolve all{% if kind %} shown{% endif %}
+        </button>
+      </form>
+    {% endif %}
+  </div>
 
   {% if errors %}
     <div class="dash-card dash-card--pad">

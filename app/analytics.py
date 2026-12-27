@@ -64,11 +64,20 @@ _PROBE_QUERY_RE = re.compile(r"(?:^|&)rest_route=", re.I)
 _PROBE_SHAPE_RE = re.compile(
     r"\.(?:json|ya?ml|toml|properties|xml|config|cfg|conf|ini|env|key|pem|crt|p12|pfx"
     r"|tfstate|tfvars|backup|sqlite3?|db|zip|tar|t?gz|rar|7z|log|lock|axd|old|save|orig"
-    r"|pub|plist|rb|py|ts|hcl|sls|sh|js)~?$"
+    r"|pub|plist|rb|py|ts|hcl|sls|sh|js|map|txt)"
+    # ...including the copies scanners also try: .js.stage, .txt-hotfix,
+    # .json_backup, .archived
+    r"(?:[._-](?:bak|backup|old|orig|save|copy|tmp|temp|new|prev|dist|stage|staging|prod|dev"
+    r"|test|local|hotfix|archived?|\d+))*~?$"
     r"|~$|/\$\("                                       # editor backups, shell-quoted paths
     r"|(?:^|/)(?:api|graphql|swagger(?:-ui)?|elmah|_profiler|phpinfo|actuator)(?:/|$|\.)"
     r"|/debug/(?:default|pprof|vars)|/session/properties"
-    r"|^/(?:etc|proc|var|opt|latest|v1\.\d+|ipfs)/",     # filesystem, cloud metadata, docker API
+    r"|^/(?:etc|proc|var|opt|latest|v1\.\d+|ipfs)/"     # filesystem, cloud metadata, docker API
+    # Key and secret files, under any folder: /register/ssh/id_rsa_new,
+    # /register/id_dsa.archived, /x/client_secret.json_backup
+    r"|(?:^|/)(?:id_(?:rsa|dsa|ecdsa|ed25519)|client_secrets?|credentials?|tokens?|secrets?)"
+    r"(?:[._][a-z0-9-]+)*$"      # . or _ only, so a blog slug like tokens-explained is spared
+    r"|(?:^|/)\.?ssh/",
     re.I,
 )
 

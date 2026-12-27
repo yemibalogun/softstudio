@@ -157,8 +157,33 @@ def index():
 _DOWNLOAD_STATES = {"sent", "failed"}
 
 
+# Names people use for a product that is published under another slug.
+SLUG_ALIASES = {"naija-quiz": "naija-current-affairs"}
+
+
+def _moved_product(slug: str):
+    """
+    Where a missing product address should go: a known alias, or the one
+    published product whose slug it is the start of. Links pasted into
+    Facebook and WhatsApp often arrive cut short (/products/n).
+    """
+    target = SLUG_ALIASES.get(slug)
+    if target is None and slug and SLUG_RE.match(slug):
+        matches = [p.slug for p in Product.query.filter(
+            Product.published.is_(True), Product.slug.startswith(slug, autoescape=True)
+        ).limit(2)]
+        target = matches[0] if len(matches) == 1 else None
+    if target and Product.query.filter_by(slug=target, published=True).first():
+        return redirect(url_for("products.detail", slug=target), code=301)
+    return None
+
+
 @bp.route("/<slug>")
 def detail(slug):
+    if not Product.query.filter_by(slug=slug, published=True).first():
+        moved = _moved_product(slug)
+        if moved is not None:
+            return moved
     product = _published_product_or_404(slug)
     joined = request.args.get("joined") == "1"
     requested = request.args.get("requested")

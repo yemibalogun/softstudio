@@ -107,6 +107,12 @@ def duel_link():
 
 # Exempt from the sitewide 200-an-hour limit: a campus or a mobile network can
 # put thousands of players behind one IP address.
+@bp.route("/naija-quiz/privacy")
+def privacy():
+    """The address people guess for the game's privacy policy."""
+    return redirect(url_for("legal.privacy_naija_current_affairs"), code=301)
+
+
 @bp.route("/naija-quiz/")
 @limiter.exempt
 def index():
