@@ -96,3 +96,78 @@ def test_an_expired_contact_token_keeps_what_was_typed(app, client):
     assert "Our intake is on paper and we want it automated." in page
     assert "press Send again" in page
     assert ErrorEvent.query.filter_by(status_code=400).count() == 1
+
+
+# ---------------------------------------------------------------------
+# Second pass, from the log on 27 Dec 2026
+# ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("path", [
+    "/login/jest.config.js.stage",
+    "/services/tokens.txt-hotfix",
+    "/register/ssh/id_rsa_new",
+    "/register/id_dsa.archived",
+    "/register/client_secret.json_backup",
+    "/naija-quiz/assets/index-JofsWDgR.js.map",
+])
+def test_suffixed_secret_probes_are_not_logged(app, path):
+    with app.test_request_context():
+        assert is_reportable_404(path, b"", None) is False
+
+
+@pytest.mark.parametrize("path", ["/blog/tokens-explained", "/blog/a-deleted-post"])
+def test_ordinary_slugs_are_still_logged(app, path):
+    with app.test_request_context():
+        assert is_reportable_404(path, b"", None) is True
+
+
+def test_quiz_privacy_address_goes_to_the_policy(client):
+    resp = client.get("/naija-quiz/privacy")
+    assert resp.status_code == 301
+    assert resp.headers["Location"].endswith("/privacy/naija-current-affairs")
+
+
+@pytest.fixture()
+def quiz_product(db):
+    from app.models import Product
+    fields = {c.name for c in Product.__table__.columns}
+    data = {"name": "Naija Current Affairs", "slug": "naija-current-affairs", "published": True}
+    for col in Product.__table__.columns:
+        if not col.nullable and col.default is None and col.server_default is None \
+                and not col.primary_key and col.name not in data:
+            data[col.name] = "x"
+    product = Product(**{k: v for k, v in data.items() if k in fields})
+    db.session.add(product)
+    db.session.commit()
+    return product
+
+
+@pytest.mark.parametrize("path", ["/products/n", "/products/naija-c", "/products/naija-quiz"])
+def test_cut_short_and_alias_product_links_redirect(client, quiz_product, path):
+    resp = client.get(path)
+    assert resp.status_code == 301
+    assert resp.headers["Location"].endswith("/products/naija-current-affairs")
+
+
+def test_an_unknown_product_is_still_a_404(client, quiz_product):
+    assert client.get("/products/tiger-nut-plain").status_code == 404
+
+
+def test_resolve_all_clears_the_list_and_recurrences_reopen(app, client, db, admin_user):
+    from app.analytics import record_error
+    from tests.conftest import login
+    with app.test_request_context("/old"):
+        record_error(ErrorEvent.KIND_NOT_FOUND, "404 Not Found: /old", status_code=404)
+        record_error(ErrorEvent.KIND_SECURITY, "429 Rate limited: /x", status_code=429)
+    login(client, admin_user.email, "correcthorsebattery")
+
+    resp = client.post("/admin/errors/resolve-all", data={"kind": "not_found"})
+    assert resp.status_code == 302
+    assert ErrorEvent.query.filter_by(resolved=False).count() == 1   # only the 404s
+
+    client.post("/admin/errors/resolve-all", data={})
+    assert ErrorEvent.query.filter_by(resolved=False).count() == 0
+
+    with app.test_request_context("/old"):
+        record_error(ErrorEvent.KIND_NOT_FOUND, "404 Not Found: /old", status_code=404)
+    assert ErrorEvent.query.filter_by(resolved=False).count() == 1   # came back by itself

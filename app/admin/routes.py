@@ -134,6 +134,24 @@ def error_resolve(error_id):
     return redirect(request.referrer or url_for("admin.errors_list"))
 
 
+@bp.route("/errors/resolve-all", methods=["POST"])
+@admin_required
+def errors_resolve_all():
+    """
+    Mark every open error resolved (of one kind, when the list is filtered).
+    A row that happens again reopens by itself (analytics.record_error), so
+    clearing the list leaves only what is still going wrong.
+    """
+    kind = request.form.get("kind")
+    query = ErrorEvent.query.filter_by(resolved=False)
+    if kind in ErrorEvent.KINDS:
+        query = query.filter_by(kind=kind)
+    count = query.update({"resolved": True}, synchronize_session=False)
+    db.session.commit()
+    flash(f"Marked {count} resolved. Anything that happens again will reappear.", "info")
+    return redirect(url_for("admin.errors_list", kind=kind if kind in ErrorEvent.KINDS else None))
+
+
 @bp.route("/errors/<int:error_id>/delete", methods=["POST"])
 @admin_required
 def error_delete(error_id):
