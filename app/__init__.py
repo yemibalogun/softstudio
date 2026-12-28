@@ -289,6 +289,11 @@ def _register_template_filters(app: Flask) -> None:
     app.add_template_global(absolute_url, "abs_url")
     app.add_template_global(default_social_image_url, "default_social_image_url")
 
+    # Every page's og:image goes through this, so the picture is one WhatsApp,
+    # Facebook, LinkedIn and X will show, with its size declared.
+    from app.social_cards import social_card
+    app.add_template_global(social_card, "social_card")
+
     @app.template_filter("markdown")
     def markdown_filter(text):
         """Render a Markdown string (blog post body) to sanitized HTML."""

@@ -28,13 +28,23 @@
     Always run values through abs_url(): a site-relative upload path is
     ignored by Facebook, WhatsApp, LinkedIn and X, which need a full URL.
   #}
-  <meta property="og:image" content="{% filter trim %}{% block og_image %}{{ default_social_image_url() }}{% endblock %}{% endfilter %}">
+  {# social_card() swaps in a 1200x630 copy under 300 KB when the image
+     itself isn't one every network will show (app/social_cards.py). #}
+  {# Pages override this block; it is only read through self.og_image(), never printed. #}
+  {% if false %}{% block og_image %}{{ default_social_image_url() }}{% endblock %}{% endif %}
+  {% set social = social_card(self.og_image()|trim) %}
+  <meta property="og:image" content="{{ social.url }}">
+  {% if social.width %}
+  <meta property="og:image:type" content="{{ social.type }}">
+  <meta property="og:image:width" content="{{ social.width }}">
+  <meta property="og:image:height" content="{{ social.height }}">
+  {% endif %}
   <meta property="og:image:alt" content="{{ self.og_title()|trim }}">
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ self.og_title()|trim }}">
   <meta name="twitter:description" content="{{ self.og_description()|trim }}">
-  <meta name="twitter:image" content="{{ self.og_image()|trim }}">
+  <meta name="twitter:image" content="{{ social.url }}">
 
   <!-- Apple touch icon should be specified in the head -->
   <link
